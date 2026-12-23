@@ -1,0 +1,189 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>ZEC Flow</title>
+<meta name="claude:search" content="Live Zcash (ZEC) order-flow dashboard showing taker buys versus sells across spot and perpetual exchanges, with a large-trade feed and flow-over-time chart. Similar to CoinGlass spot flow.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#101010);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);
+--mute:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#dededa,#333);--buy:light-dark(#257de0,#338ced);--sell:light-dark(#ec4647,#eb6263)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Ubuntu,sans-serif}
+.wrap{max-width:1360px;margin:auto;padding:20px}header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:18px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 2px}.px{font-variant-numeric:tabular-nums}.sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+button,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:8px;min-height:38px;padding:0 13px;cursor:pointer}
+.seg button{border:0;border-radius:0}.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+:focus-visible{outline:2px solid var(--buy);outline-offset:2px}
+.hero{font-size:clamp(28px,4vw,44px);line-height:1.12;font-weight:650;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.mute{color:var(--mute)}.small{font-size:13px}.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;margin-top:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--mute);font-size:13px;text-align:right;padding:6px 8px}
+td{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}
+td:first-child{white-space:normal}tr.sum td{font-weight:650}tr.head td{color:var(--mute);font-size:13px;border-top:0;padding-top:14px}
+.bar{width:24%;position:relative}.bar i{position:absolute;top:calc(50% - 7px);height:14px}.bar b{position:absolute;left:50%;top:5px;bottom:5px;width:1px;background:var(--mute);opacity:.5}
+.dot{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:7px}.tag{display:block;font-size:12px;color:var(--mute);line-height:1.3}
+#feed{max-height:520px;overflow:auto}.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+svg{display:block;width:100%;overflow:visible;margin-top:12px}svg text{fill:var(--mute);font-size:12px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);border-radius:8px;padding:8px 11px;font-size:13px;display:none;z-index:9;white-space:pre;font-variant-numeric:tabular-nums}
+a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch}.key span{margin-right:14px}html:not(.local) .onlylocal{display:none}html.local .onlyweb{display:none}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:14px}.opt{display:none}}
+</style></head><body><div class="wrap">
+<header><h1>ZEC Flow</h1><span class="px" id="px"></span><span class="sp"></span><div class="seg" id="wins" role="group" aria-label="Time window"></div></header>
+<main><p class="hero" id="hero">Connecting to the venues…</p><p class="mute" id="sub" style="margin:0"></p>
+<div class="grid"><section><h2>Who is buying and selling</h2><div class="small mute">Net = taker buys minus taker sells, USD</div><div id="venues"></div></section>
+<section><div class="row"><div><h2>Large trades</h2><div class="small mute">Fills within a quarter second are merged</div></div>
+<div class="row"><select id="min" aria-label="Minimum size"><option value="10000">$10K+</option><option value="50000">$50K+</option><option value="100000">$100K+</option><option value="250000">$250K+</option><option value="1000000">$1M+</option></select><button id="bell" aria-pressed="false">Alert me</button></div></div><div id="feed"></div></section></div>
+<div class="grid"><section><div class="row"><h2>Flow over time</h2><div class="small mute key"><span><i class="dot" style="background:var(--buy)"></i>Net buying</span><span><i class="dot" style="background:var(--sell)"></i>Net selling</span></div></div><svg id="flow" height="430" role="img" aria-label="Price with spot and perpetual net flow over the window"></svg></section>
+<section><h2>NEAR Intents, daily</h2><div class="small mute" id="nsub"></div><svg id="near" height="250" role="img" aria-label="Daily NEAR Intents net flow"></svg><div id="ntab"></div><p class="small mute" style="margin:12px 0 0">This panel does not update by itself. To refresh it, open <a href="https://zecstats.com/api/near-swaps" target="_blank" rel="noopener">the ZEC Stats data</a>, save it with Ctrl+S, then <label style="text-decoration:underline;cursor:pointer">choose the file<input type="file" id="nf" accept=".json,.txt,application/json" style="position:absolute;opacity:0;width:1px"></label>.</p></section></div>
+<div class="grid onlylocal" style="grid-template-columns:minmax(0,1fr)"><section><h2>Binance and Bybit perpetuals, daily</h2><div class="small mute" id="asub">Loading the exchanges' daily archives…</div><svg id="arch" height="250" role="img" aria-label="Daily net taker flow on Binance and Bybit perpetuals"></svg><div id="atab"></div>
+<p class="small mute" style="margin:12px 0 0">Both exchanges refuse live connections from your location, so these come from their official daily archives (UTC days, about a day behind) and are not in the live totals above.</p></section></div></main>
+<footer class="small mute"><p><b>Not covered live:</b> Bybit and Binance futures refuse connections from your location, so live perpetual totals leave out two of the largest markets; their completed days are in the daily panel. <span class="onlylocal">Gemini comes through the local server, so it needs zecflow.py running.</span><span class="onlyweb">This web copy leaves out Gemini and the Binance/Bybit daily panel, which need the local server on the home computer, and OKX perpetuals take a long time to fill 24 hours here.</span> Each exchange is its main ZEC pair only. Shielded transfers and private deals are never visible.</p>
+<p><b>Reading it:</b> every trade has a buyer and a seller. "Net buying" means buyers were the ones crossing the spread. Spot, perpetual and NEAR totals are kept apart because a perpetual trade moves no ZEC.</p>
+<p><b>Keep this tab open.</b> Reloading starts again: most venues refill the last 24 hours, but Hyperliquid only records while the page is open.</p><p>Cross-check: <a href="https://www.coinglass.com/currencies/ZEC/spot" target="_blank" rel="noopener">CoinGlass spot</a> · <a href="https://explorer.near-intents.org/" target="_blank" rel="noopener">NEAR Intents explorer</a> · <a href="https://zecstats.com/chart/near-flow" target="_blank" rel="noopener">ZEC Stats</a> · <a href="https://cexlens.com/asset/ZEC" target="_blank" rel="noopener">Cexlens deposits and withdrawals</a></p></footer></div><div id="tip"></div>
+<script>{
+let NEAR={rows:"11-23,2053,2499,1019 11-24,1366,3503,947 11-25,1616,2328,818 11-26,944,1576,735 11-27,905,2106,867 11-28,1710,1241,591 11-29,1820,2812,621 11-30,1735,1380,721 12-01,2276,3939,926 12-02,1365,2654,774 12-03,7996,10401,1462 12-04,4064,5117,1306 12-05,3392,3884,1144 12-06,2467,1322,662 12-07,2992,1735,846 12-08,1733,1375,938 12-09,2651,3151,809 12-10,1875,1200,738 12-11,746,2509,828 12-12,710,1269,707 12-13,897,643,677 12-14,1793,3074,971 12-15,2448,2820,901 12-16,1780,5257,941 12-17,3570,1846,1064 12-18,3378,4045,909 12-19,474,2050,681 12-20,997,854,707 12-21,996,1894,775 12-22,191,365,221".split(" ").map(s=>{const a=s.split(",");return["2026-"+a[0],a[1]*1e3,a[2]*1e3,+a[3]]}),err:null};
+// ---- Data engine: your browser reads each exchange's public feed directly. Nothing is sent anywhere else.
+const LOCAL=/^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname);document.documentElement.classList.toggle('local',LOCAL);
+const DAY=864e5,MIN=6e4,BIG=1e4,now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const lt=(a,b)=>a.length!=b.length?a.length<b.length:a<b;            // compares long numeric ids kept as text
+const px=new Map,bigs=new Map;let okxAt=0;
+async function get(u,tries=4){for(let i=1;;i++){try{const c=new AbortController,t=setTimeout(()=>c.abort(),20000),r=await fetch(u,{signal:c.signal,cache:'no-store'}).finally(()=>clearTimeout(t));
+if(r.ok)return await r.json();const e=Error(r.status==429?'Rate limited, slowing down':r.status==403||r.status==451?'Refused by the venue (often a location block)':'Error '+r.status);e.stop=r.status==403||r.status==451;throw e}
+catch(e){if(e.stop||i>=tries)throw e.name=='TypeError'?Error('Could not connect'):e;await wait(1500*i)}}}
+const okx=async u=>{const t=Math.max(now(),okxAt);okxAt=t+135;await wait(t-now());const d=await get(u);if(d.code!='0')throw Error(d.msg||'OKX error');return d.data};
+function add(v,rows,count=1){const slot=new Map;for(const r of rows){const buy=r.side=='buy',usd=r.px*r.q;
+if(count){const m=Math.floor(r.ts/MIN);let b=v.b.get(m);if(!b)v.b.set(m,b=[0,0]);b[buy?0:1]+=usd}
+const k=v.id+r.side+Math.floor(r.ts/250),s=slot.get(k);if(s){s.usd+=usd;s.qty+=r.q}else slot.set(k,{key:k,venue:v.name,kind:v.kind,side:r.side,ts:r.ts,usd,qty:r.q,who:r.who})}
+for(const[k,s]of slot){const o=bigs.get(k);if(o){o.usd+=s.usd;o.qty+=s.qty}else if(s.usd>=BIG)bigs.set(k,s)}}
+const venue=(id,name,kind,every,step)=>({id,name,kind,every,step,b:new Map,err:null});
+// Feeds that page newest to oldest. page(cursor) gives {rows newest first, next, low}.
+function back(id,name,kind,every,page){return venue(id,name,kind,every,async function(){const v=this,t0=now();
+if(v.hi&&v.hi<t0-DAY){v.b.clear();v.hi=v.lo=v.top=v.bot=v.cur=null}
+const first=!v.hi,got=[];let cur=null,min=null;
+for(;;){const p=await page(cur);for(const r of p.rows)if((!v.top||lt(v.top,r.id))&&(!min||lt(r.id,min))){got.push(r);min=r.id}
+cur=p.next;if(first){v.lo=p.low;v.cur=cur;v.goal=t0-DAY;break}if(cur==null||p.low<v.hi||(v.top&&min==null))break}
+if(got.length){v.top=got[0].id;if(first)v.bot=got.at(-1).id;add(v,got)}v.hi=t0-1500;
+while(v.cur!=null&&v.lo>v.goal&&now()-t0<Math.max(4000,every)){const p=await page(v.cur),o=[];for(const r of p.rows)if(!v.bot||lt(r.id,v.bot)){o.push(r);v.bot=r.id}add(v,o);v.lo=Math.min(v.lo,p.low);v.cur=p.next;await wait(60)}v.fill=v.cur!=null&&v.lo>v.goal})}
+const pack=(rows,next)=>({rows,next:rows.length?next??rows.at(-1).id:null,low:rows.length?rows.at(-1).ts:0});
+const R=(id,ts,p,q,side)=>({id:String(id),ts:+ts,px:+p,q:+q,side:side.toLowerCase()});
+let okxMult=0,gateMult=0;
+const okxPage=inst=>async cur=>{let mult=1;if(inst.endsWith('SWAP')){if(!okxMult){const i=(await okx('https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId='+inst))[0];okxMult=i.ctVal*i.ctMult}mult=okxMult}
+const one=c=>okx(`https://www.okx.com/api/v5/market/history-trades?instId=${inst}&limit=100&type=1`+(c?'&after='+c:''));
+const pages=await Promise.all(cur?[0,1,2,3].map(j=>one(String(BigInt(cur)-BigInt(100*j)))):[one()]),seen=new Set,rows=[];   // four pages at once
+for(const x of pages.flat())if(!seen.has(x.tradeId)){seen.add(x.tradeId);rows.push(R(x.tradeId,x.ts,x.px,x.sz*mult,x.side))}
+rows.sort((a,b)=>lt(a.id,b.id)?1:-1);return pack(rows)};
+const bitget=path=>async cur=>{const d=await get(`https://api.bitget.com/api/v2/${path}&symbol=ZECUSDT&limit=1000`+(cur?'&idLessThan='+cur:''));if(d.code!='00000')throw Error(d.msg);
+return pack(d.data.map(x=>R(x.tradeId,x.ts,x.price,x.size,x.side)).sort((a,b)=>lt(a.id,b.id)?1:-1))};
+const V=[
+venue('binance','Binance','spot',5000,async function(){const v=this,t0=now();let s=Math.floor((v.hi||t0-DAY)/MIN)*MIN-2*MIN;const first=s;
+for(;s<t0;s+=1000*MIN){const acc=new Map;for(const y of['USDT','USDC'])for(const k of await get(`https://data-api.binance.vision/api/v3/klines?symbol=ZEC${y}&interval=1m&limit=1000&startTime=${s}&endTime=${s+999*MIN}`)){const m=k[0]/MIN,b=acc.get(m)||[0,0];b[0]+=+k[10];b[1]+=k[7]-k[10];acc.set(m,b);if(y=='USDT')px.set(m,+k[4])}for(const[m,b]of acc)v.b.set(m,b)}
+if(!v.lo)v.lo=first;v.hi=t0-1500;
+const d=await get('https://data-api.binance.vision/api/v3/aggTrades?symbol=ZECUSDT&limit=1000'+(v.agg?'&fromId='+v.agg:''));add(v,d.map(x=>R(x.a,x.T,x.p,x.q,x.m?'sell':'buy')),0);if(d.length)v.agg=d.length<1000||!v.agg||d.at(-1).T>t0-2*MIN?d.at(-1).a+1:0}),
+// Coinbase reports the maker's side, so the taker is the opposite one.
+back('coinbase','Coinbase','spot',5000,async cur=>pack((await get('https://api.exchange.coinbase.com/products/ZEC-USD/trades?limit=1000'+(cur?'&after='+cur:''))).map(x=>R(x.trade_id,Date.parse(x.time),x.price,x.size,x.side=='sell'?'buy':'sell')))),
+back('okx','OKX','spot',5000,okxPage('ZEC-USDT')),
+venue('kraken','Kraken','spot',8000,async function(){const v=this;if(!v.hi||v.hi<now()-DAY){v.b.clear();v.lo=v.hi=now()-DAY;v.cur=v.lo+'000000';v.last='0'}
+for(;;){const t0=now(),d=await get('https://api.kraken.com/0/public/Trades?pair=ZECUSD&count=1000&since='+v.cur);if(d.error.length)throw Error(d.error.join(', '));
+const l=Object.entries(d.result).find(e=>e[0]!='last')[1],rows=l.map(x=>R(x[6],x[2]*1000,x[0],x[1],x[3]=='b'?'buy':'sell')).filter(r=>lt(v.last,r.id));
+add(v,rows);if(rows.length)v.last=rows.at(-1).id;v.cur=d.result.last;if(l.length<1000){v.hi=t0-1500;v.fill=0;return}v.fill=1;v.hi=Math.floor(l.at(-1)[2]*1000);await wait(1500)}}),
+back('gate','Gate','spot',5000,async cur=>pack((await get('https://api.gateio.ws/api/v4/spot/trades?currency_pair=ZEC_USDT&limit=1000'+(cur?`&last_id=${cur}&reverse=true`:''))).map(x=>R(x.id,Math.floor(x.create_time_ms),x.price,x.amount,x.side)).sort((a,b)=>lt(a.id,b.id)?1:-1))),
+back('bitget','Bitget','spot',5000,bitget('spot/market/fills-history?')),
+venue('bitstamp','Bitstamp','spot',15000,async function(){const v=this,t0=now(),gap=v.hi?t0-v.hi:DAY;if(gap>=DAY){v.b.clear();v.last='0'}
+const d=await get('https://www.bitstamp.net/api/v2/transactions/zecusd/?time='+(gap<45e3?'minute':gap<33e5?'hour':'day')),rows=d.map(x=>R(x.tid,x.date*1000,x.price,x.amount,x.type=='0'?'buy':'sell')).filter(r=>lt(v.last,r.id)).sort((a,b)=>lt(a.id,b.id)?1:-1);
+add(v,rows);if(rows.length)v.last=rows[0].id;if(gap>=DAY)v.lo=t0-DAY;v.hi=t0-1500}),
+// Gemini blocks browser pages, so the local server (zecflow.py) passes its trades through. "type" is the taker's side.
+LOCAL&&venue('gemini','Gemini','spot',8000,async function(){const v=this;if(!v.hi||v.hi<now()-DAY){v.b.clear();v.lo=v.hi=now()-DAY;v.since=v.lo;v.seen=new Set}
+for(;;){const t0=now();let d;try{d=await get('/x/gemini?since='+v.since,2)}catch(e){if(location.protocol=='file:')e.stop=1,e.message='Needs the local server: run zecflow.py';throw e}
+if(!Array.isArray(d))throw Error(d.error||'Gemini error');
+const rows=d.filter(x=>!v.seen.has(x.tid)&&!x.broken&&(x.type=='buy'||x.type=='sell')).map(x=>R(x.tid,x.timestampms,x.price,x.amount,x.type));
+add(v,rows);const top=d.length?Math.max(...d.map(x=>x.timestampms)):v.since;v.seen=new Set(d.map(x=>x.tid));
+if(d.length<500){v.hi=t0-1500;return}v.since=top>v.since?top:v.since+1000;v.hi=v.since;await wait(700)}}),
+venue('hl','Hyperliquid','perp',3000,function(){const v=this;return new Promise((_,no)=>{const w=new WebSocket('wss://api.hyperliquid.xyz/ws'),seen=v.seen||=new Set;let on=0,heard=now();
+const beat=setInterval(()=>{if(now()-heard>5e4)w.close();else if(w.readyState==1)w.send('{"method":"ping"}')},15000);
+w.onopen=()=>w.send('{"method":"subscribe","subscription":{"type":"trades","coin":"ZEC"}}');w.onclose=()=>{clearInterval(beat);no(Error('Stream dropped, reconnecting'))};
+w.onmessage=e=>{const m=JSON.parse(e.data),t=heard=now();if(m.channel=='subscriptionResponse'){if(!v.hi||t-v.hi>3e4)v.lo=t;on=1}
+if(m.channel=='trades'){const rows=m.data.filter(x=>!seen.has(x.tid)).map(x=>(seen.add(x.tid),{...R(x.tid,x.time,x.px,x.sz,x.side=='B'?'buy':'sell'),who:x.users?.[x.side=='B'?0:1]}));add(v,rows);if(seen.size>2e4)seen.clear()}
+if(on){v.hi=t;v.err=null}}})}),
+// OKX perps trade millions of times a day, too many to refill trade by trade. Counts come from OKX's own 5-minute
+// taker buy/sell totals (they equal its candle volume), spread over each period's minutes; trades feed only the large-trade list.
+LOCAL?venue('okxp','OKX','perp',3000,async function(){const v=this,t0=now(),I='ZEC-USDT-SWAP';
+if(!v.rk||t0-v.rk>3e4){const goal=v.lo&&v.hi?v.hi-6e5:t0-DAY;let end=null;
+for(let k=0;k<5;k++){const j=await get('/x/okx-perp-taker'+(end?'?end='+end:''),2);if(j.code!='0')throw Error(j.msg||j.error||'OKX error');const d=j.data;if(!d.length)break;
+for(const[ts,sell,buy]of d){const m=+ts/MIN,n=Math.max(1,Math.min(5,Math.ceil((t0-ts)/MIN)));for(let j=0;j<5;j++)j<n?v.b.set(m+j,[buy/n,sell/n]):v.b.delete(m+j)}
+const old=+d.at(-1)[0];v.lo=Math.min(v.lo||old,old);if(old<=goal)break;end=old}v.rk=v.hi=t0}
+if(!okxMult){const i=(await okx('https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId='+I))[0];okxMult=i.ctVal*i.ctMult}
+const d=await okx('https://www.okx.com/api/v5/market/trades?instId='+I+'&limit=500'),rows=d.map(x=>R(x.tradeId,x.ts,x.px,x.sz*okxMult,x.side)).filter(r=>!v.last||lt(v.last,r.id));
+if(rows.length){add(v,rows,0);v.last=rows.reduce((a,r)=>lt(a,r.id)?r.id:a,rows[0].id)}}):back('okxp','OKX','perp',5000,okxPage('ZEC-USDT-SWAP')),
+back('gatep','Gate','perp',5000,async cur=>{const base='https://api.gateio.ws/api/v4/futures/usdt/';if(!gateMult)gateMult=+(await get(base+'contracts/ZEC_USDT')).quanto_multiplier;
+const to=+(cur||Math.floor(now()/1000)+1),from=to-900,d=await get(`${base}trades?contract=ZEC_USDT&limit=1000&from=${from}&to=${to}`),rows=d.map(x=>R(x.id,Math.floor(x.create_time_ms*1000),x.price,Math.abs(x.size)*gateMult,x.size>0?'buy':'sell')).sort((a,b)=>lt(a.id,b.id)?1:-1);
+return d.length<1000?{rows,next:from,low:from*1000}:{rows,next:Math.min(Math.floor(rows.at(-1).ts/1000)+1,to-1),low:rows.at(-1).ts}}),
+back('bitgetp','Bitget','perp',5000,bitget('mix/market/fills-history?productType=usdt-futures'))].filter(Boolean);
+const run=async v=>{for(;;){let w=v.every;try{await v.step();v.err=null;if(v.fill)w=150}catch(e){v.err=e.message;w=e.stop?6e5:Math.max(w,1e4)}await wait(w)}};
+function sum(win){const t=now(),m0=Math.floor(t/MIN)-win+1,step=[1,5,15,30].find(x=>win/x<=72),i0=Math.floor(m0/step),i1=Math.floor(Math.floor(t/MIN)/step),B=[];
+for(let i=i0;i<=i1;i++)B.push([i*step*MIN,0,0,0,null]);
+const venues=V.map(v=>{let buy=0,sell=0;for(const[m,b]of v.b)if(m>=m0){buy+=b[0];sell+=b[1];const c=B[Math.floor(m/step)-i0];if(c)c[v.kind=='spot'?1:2]+=b[0]-b[1]}
+const span=win*MIN;let cov=v.lo&&v.hi?Math.max(0,Math.min(v.hi,t)-Math.max(v.lo,t-span))/span:0;if(v.hi&&t-v.hi<6e4&&v.lo<=t-span+2*MIN)cov=1;return{id:v.id,name:v.name,kind:v.kind,buy,sell,cov,lo:v.lo,hi:v.hi,live:!!v.hi&&t-v.hi<9e4,fill:!!v.fill,err:v.err}});
+for(let m=m0;m<=Math.floor(t/MIN);m++)if(px.has(m)){const c=B[Math.floor(m/step)-i0];if(c)c[4]=px.get(m)}
+const P=[...px.keys()].sort((a,b)=>a-b);return{now:t,win,step,venues,bins:B,price:px.get(P.at(-1))??null,ago:px.get(P.filter(m=>m<=m0).at(-1)??P[0])??null,near:NEAR}}
+function tidy(){const c=Math.floor(now()/MIN)-1500;for(const v of V)for(const m of v.b.keys())if(m<c)v.b.delete(m);for(const m of px.keys())if(m<c)px.delete(m);for(const[k,b]of bigs)if(b.ts<now()-DAY)bigs.delete(k)}
+window.ZF={summary:(w=60)=>{const r=sum(w);return{win:r.win,price:r.price,venues:r.venues.map(({id,name,kind,buy,sell,cov,live,err})=>({id,name,kind,buy,sell,net:buy-sell,cov,live,err}))}}};
+// ---- end of data engine
+const $=i=>document.getElementById(i),W=[[5,'5m'],[15,'15m'],[60,'1h'],[240,'4h'],[1440,'24h']],mem={get(k,d){try{return localStorage[k]??d}catch{return d}},set(k,v){try{localStorage[k]=v}catch{}}};
+let win=+mem.get('win',1440),alerts=false,known=null,S=null,busy=0;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const usd=(v,sign)=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(2)+'M':a>=1e3?(a/1e3).toFixed(a<1e5?1:0)+'K':a.toFixed(0);return(v<0?'−':sign&&v>0?'+':'')+'$'+t};
+const col=v=>v<0?'var(--sell)':'var(--buy)',hm=t=>new Date(t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),dm=t=>new Date(t).toLocaleDateString([],{month:'short',day:'numeric'});
+const lab=()=>W.find(w=>w[0]==win)[1];
+$('wins').innerHTML=W.map(w=>`<button data-w="${w[0]}">${w[1]}</button>`).join('');
+const mark=()=>document.querySelectorAll('#wins button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.w==win));mark();
+$('wins').onclick=e=>{const w=e.target.dataset.w;if(w){win=+w;mem.set('win',w);mark();load()}};
+$('min').value=mem.get('min','50000');$('min').onchange=e=>{mem.set('min',e.target.value);known=null;feed()};
+let snd;$('bell').onclick=()=>{alerts=!alerts;snd||=new AudioContext;$('bell').setAttribute('aria-pressed',alerts);$('bell').textContent=alerts?'Sound on':'Alert me';if(alerts)ding()};
+const ding=()=>{const o=snd.createOscillator(),g=snd.createGain();o.connect(g).connect(snd.destination);o.frequency.value=740;g.gain.setValueAtTime(.12,snd.currentTime);g.gain.exponentialRampToValueAtTime(.001,snd.currentTime+.5);o.start();o.stop(snd.currentTime+.5)};
+const tip=(e,t)=>{const b=$('tip');b.textContent=t;b.style.display='block';const r=b.getBoundingClientRect();b.style.left=Math.max(6,Math.min(innerWidth-r.width-8,e.clientX+14))+'px';b.style.top=Math.max(6,Math.min(innerHeight-r.height-8,e.clientY+14))+'px'},untip=()=>$('tip').style.display='none';
+const tot=k=>S.venues.filter(v=>v.kind==k).reduce((a,v)=>({buy:a.buy+v.buy,sell:a.sell+v.sell,n:a.n+1,full:a.full+(v.cov>.98)}),{buy:0,sell:0,n:0,full:0});
+function note(v){if(v.err)return v.err;if(!v.hi)return'Connecting…';if(!v.live)return v.fill||v.hi>S.now-3e5?'Catching up: at '+hm(v.hi):'Stalled since '+hm(v.hi);if(v.fill&&v.cov<.98)return'Catching up: since '+hm(v.lo);if(v.cov<.98)return`Partial: since ${v.lo<S.now-864e5?dm(v.lo)+' ':''}${hm(v.lo)}`;return''}
+function venues(){const mx=k=>Math.max(1,...S.venues.filter(v=>v.kind==k).map(v=>Math.abs(v.buy-v.sell)));
+const row=(v,m)=>{const n=v.buy-v.sell,w=Math.abs(n)/m*48,q=note(v);return`<tr><td>${esc(v.name)}${q?`<span class="tag">${esc(q)}</span>`:''}</td><td class="opt">${usd(v.buy)}</td><td class="opt">${usd(v.sell)}</td><td>${usd(n,1)}</td><td class="bar"><b></b><i style="width:${w}%;${n<0?'right:50%;border-radius:4px 0 0 4px':'left:50%;border-radius:0 4px 4px 0'};background:${col(n)}"></i></td></tr>`};
+const block=(k,t)=>{const l=S.venues.filter(v=>v.kind==k).sort((a,b)=>b.buy+b.sell-a.buy-a.sell);if(!l.length)return'';const s=tot(k),m=mx(k);return`<tr class="head"><td colspan="5">${t}</td></tr>`+l.map(v=>row(v,m)).join('')+(l.length>1?`<tr class="sum"><td>All ${k=='perp'?'perpetuals':k}</td><td class="opt">${usd(s.buy)}</td><td class="opt">${usd(s.sell)}</td><td>${usd(s.buy-s.sell,1)}</td><td></td></tr>`:'')};
+$('venues').innerHTML=`<table><thead><tr><th>Venue</th><th class="opt">Buys</th><th class="opt">Sells</th><th>Net</th><th></th></tr></thead><tbody>${block('spot','Spot')}${block('near','Self-custody swaps')}${block('perp','Perpetuals')}</tbody></table>`}
+function hero(){const s=tot('spot'),p=tot('perp'),n=s.buy-s.sell,q=p.buy-p.sell,v=s.buy+s.sell;
+if(!v){$('hero').textContent='Connecting to the venues…';return}
+const share=n/v,w=Math.abs(share)<.01?'Spot is balanced':n>0?'Spot buyers lead':'Spot sellers lead';
+$('hero').innerHTML=`${w}: <span style="white-space:nowrap">${usd(n,1)}</span> net over ${lab()}`;
+const l=S.venues.filter(v=>v.kind=='spot'&&v.buy+v.sell),up=l.filter(v=>v.buy>v.sell).length;
+$('sub').textContent=`That is ${(Math.abs(share)*100).toFixed(1)}% of ${usd(v)} traded. ${up} of ${l.length} spot venues are net buyers. Perpetuals: ${usd(q,1)}.`+(s.full<s.n?` ${s.n-s.full} spot ${s.n-s.full>1?'venues have':'venue has'} partial data for this window.`:'')}
+function price(){const c=S.price&&S.ago?(S.price/S.ago-1)*100:null;$('px').textContent=S.price?`$${S.price.toFixed(2)}${c==null?'':`  ${c<0?'−':'+'}${Math.abs(c).toFixed(1)}% over ${lab()}`}`:''}
+function flow(){const g=$('flow'),B=S.bins,w=g.clientWidth,L=62,R=8,iw=w-L-R,n=B.length,x=i=>L+iw*(i+.5)/n,bw=Math.max(1,Math.min(24,iw/n-2));
+const P=B.map(b=>b[4]).filter(v=>v!=null),lo=Math.min(...P),hi=Math.max(...P),yp=v=>18+104*(1-(v-lo)/((hi-lo)||1));let o='';
+if(P.length){o+=`<text x="${L}" y="8">Price, Binance ZEC/USDT</text>`;for(const v of hi>lo?[hi,lo]:[hi])o+=`<line x1="${L}" x2="${w-R}" y1="${yp(v)}" y2="${yp(v)}" stroke="var(--line)"/><text x="${L-8}" y="${yp(v)+4}" text-anchor="end">$${v.toFixed(0)}</text>`;
+let d='',pen=0;B.forEach((b,i)=>{if(b[4]==null){pen=0;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+yp(b[4]).toFixed(1);pen=1});o+=`<path d="${d}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`}
+[['Spot net flow',1,152],['Perpetual net flow',2,282]].forEach(([t,k,top])=>{const m=Math.max(1,...B.map(b=>Math.abs(b[k]))),z=top+62,h=46;o+=`<text x="${L}" y="${top}">${t}, per ${S.step<60?S.step+' min':S.step/60+' h'}</text><line x1="${L}" x2="${w-R}" y1="${z}" y2="${z}" stroke="var(--mute)" opacity=".6"/><text x="${L-8}" y="${z-h+4}" text-anchor="end">${usd(m)}</text><text x="${L-8}" y="${z+h+4}" text-anchor="end">${usd(-m)}</text><text x="${L-8}" y="${z+4}" text-anchor="end">0</text>`;
+B.forEach((b,i)=>{const v=b[k],q=Math.abs(v)/m*h;if(q>.3)o+=`<rect x="${x(i)-bw/2}" width="${bw}" y="${v>0?z-q:z}" height="${q}" rx="${Math.min(2,bw/2)}" fill="${col(v)}"/>`})});
+const tk=Math.max(2,Math.min(6,Math.floor(iw/90)));for(let j=0;j<tk;j++){const i=Math.round(j*(n-1)/(tk-1));o+=`<text x="${x(i)}" y="418" text-anchor="${j==0?'start':j==tk-1?'end':'middle'}">${win>1440?dm(B[i][0]):hm(B[i][0])}</text>`}
+o+=`<line id="cx" y1="10" y2="398" stroke="var(--mute)" visibility="hidden"/>`;g.innerHTML=o;
+g.onmousemove=e=>{const i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n))),b=B[i],c=$('cx');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('visibility','visible');tip(e,`${dm(b[0])} ${hm(b[0])}\nPrice  ${b[4]==null?'–':'$'+b[4].toFixed(2)}\nSpot   ${usd(b[1],1)}\nPerps  ${usd(b[2],1)}`+(b[3]?`\nNEAR   ${usd(b[3],1)}`:''))};g.onmouseleave=()=>{untip();$('cx')?.setAttribute('visibility','hidden')}}
+function near(){const r=S.near.rows,g=$('near');if(!r.length){$('nsub').textContent=S.near.err||'Loading from ZEC Stats…';g.innerHTML='';return}
+$('nsub').textContent=`From ZEC Stats, through ${r.at(-1)[0]} (UTC). The last day is usually incomplete.`+(S.near.err?' Last refresh failed: '+S.near.err:'');
+const w=g.clientWidth,L=62,iw=w-L-4,n=r.length,N=r.map(d=>d[1]-d[2]),m=Math.max(1,...N.map(Math.abs)),z=112,h=92,bw=Math.max(2,Math.min(24,iw/n-2)),x=i=>L+iw*(i+.5)/n;
+g.innerHTML=`<line x1="${L}" x2="${w-4}" y1="${z}" y2="${z}" stroke="var(--mute)" opacity=".6"/>`+[[m,z-h],[0,z],[-m,z+h]].map(a=>`<text x="${L-8}" y="${a[1]+4}" text-anchor="end">${a[0]?usd(a[0]):0}</text>`).join('')+N.map((v,i)=>{const q=Math.max(1,Math.abs(v)/m*h);return`<rect x="${x(i)-bw/2}" width="${bw}" y="${v>0?z-q:z}" height="${q}" rx="2" fill="${col(v)}" opacity="${i==n-1?.45:1}"/>`}).join('')+`<text x="${L}" y="236">${esc(r[0][0].slice(5))}</text><text x="${w-4}" y="236" text-anchor="end">${esc(r.at(-1)[0].slice(5))}</text>`;
+g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n);if(i<0||i>=n)return untip();const d=r[i];tip(e,`${d[0]}\nBuys   ${usd(d[1])}\nSells  ${usd(d[2])}\nNet    ${usd(N[i],1)}\nSwaps  ${d[3]}`)};g.onmouseleave=untip;
+const s=k=>r.slice(-k).reduce((a,d)=>[a[0]+d[1],a[1]+d[2]],[0,0]);$('ntab').innerHTML='<table><thead><tr><th>Period</th><th>Buys</th><th>Sells</th><th>Net</th></tr></thead><tbody>'+[7,30].filter(k=>r.length>=k).map(k=>{const a=s(k);return`<tr><td>Last ${k} days</td><td>${usd(a[0])}</td><td>${usd(a[1])}</td><td><b>${usd(a[0]-a[1],1)}</b></td></tr>`}).join('')+'</tbody></table>'}
+async function feed(){try{const f=+$('min').value,d=[...bigs.values()].filter(b=>b.usd>=f).sort((a,b)=>b.ts-a.ts).slice(0,60);
+$('feed').innerHTML=d.length?'<table><thead><tr><th>Time</th><th style="text-align:left">Side</th><th style="text-align:left">Venue</th><th>Size</th></tr></thead><tbody>'+d.map(t=>{const p=t.kind=='perp'?' perp':'',who=t.kind=='perp'&&/^0x[0-9a-f]{40}$/i.test(t.who||'')?`<a class="tag" target="_blank" rel="noopener" href="https://hypurrscan.io/address/${t.who}">${t.who.slice(0,6)}…${t.who.slice(-4)}</a>`:t.who?`<span class="tag">${esc(t.who)}</span>`:'';return`<tr><td>${t.ts<Date.now()-864e5?dm(t.ts)+' ':''}${hm(t.ts)}</td><td style="text-align:left"><i class="dot" style="background:${col(t.side=='buy'?1:-1)}"></i>${t.side=='buy'?'Buy':'Sell'}</td><td style="text-align:left">${esc(t.venue)}${p}${who}</td><td>${usd(t.usd)}<span class="tag">${t.qty.toFixed(1)} ZEC</span></td></tr>`}).join('')+'</tbody></table>':'<p class="mute">None this size yet.</p>';
+const fresh=known?d.filter(t=>!known.has(t.key)&&t.ts>Date.now()-18e4):[];known=known||new Set;d.forEach(t=>known.add(t.key));
+if(alerts&&fresh.length){ding();document.title=`${fresh[0].side=='buy'?'Buy':'Sell'} ${usd(fresh[0].usd)} · ZEC Flow`;setTimeout(()=>document.title='ZEC Flow',15000)}}catch{}}
+let ARCH=null;const archLoad=async()=>{try{const r=await fetch('/x/perps',{cache:'no-store'});ARCH=await r.json()}catch{ARCH={days:[],err:'Needs the local server: run zecflow.py'}}if(S)arch()};
+function arch(){const g=$('arch'),A=ARCH;if(!A){return}const r=(A.days||[]).filter(d=>d.binance||d.bybit);
+if(!r.length){$('asub').textContent=A.err||(A.updated?'No archive days yet.':'Downloading the archives (Bybit is about 75 MB a day, so the first run takes a few minutes)…');g.innerHTML='';$('atab').innerHTML='';return}
+const nt=x=>x?x[0]-x[1]:0,N=r.map(d=>nt(d.binance)+nt(d.bybit)),er=Object.entries(A.errors||{}).map(e=>e.join(': ')).join(', ');
+$('asub').textContent=`Taker buys minus taker sells, USD, through ${r.at(-1).date} (UTC).`+(r.some(d=>!d.binance||!d.bybit)?' A missing day is not published yet.':'')+(er?' Last refresh failed: '+er:'');
+const w=g.clientWidth,L=62,iw=w-L-4,n=r.length,m=Math.max(1,...N.map(Math.abs)),z=112,h=92,bw=Math.max(2,Math.min(48,iw/n-6)),x=i=>L+iw*(i+.5)/n;
+g.innerHTML=`<line x1="${L}" x2="${w-4}" y1="${z}" y2="${z}" stroke="var(--mute)" opacity=".6"/>`+[[m,z-h],[0,z],[-m,z+h]].map(a=>`<text x="${L-8}" y="${a[1]+4}" text-anchor="end">${a[0]?usd(a[0]):0}</text>`).join('')+N.map((v,i)=>{const q=Math.max(1,Math.abs(v)/m*h);return`<rect x="${x(i)-bw/2}" width="${bw}" y="${v>0?z-q:z}" height="${q}" rx="2" fill="${col(v)}" opacity="${r[i].binance&&r[i].bybit?1:.45}"/>`}).join('')+r.map((d,i)=>`<text x="${x(i)}" y="236" text-anchor="middle">${esc(d.date.slice(5))}</text>`).join('');
+const ln=(k,x)=>x?`${k}  ${usd(x[0])} buys, ${usd(x[1])} sells, ${usd(x[0]-x[1],1)}`:`${k}  not published yet`;
+g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n);if(i<0||i>=n)return untip();const d=r[i];tip(e,`${d.date}\n${ln('Binance',d.binance)}\n${ln('Bybit  ',d.bybit)}\nNet      ${usd(N[i],1)}`)};g.onmouseleave=untip;
+const c=x=>x?`<td>${usd(x[0]-x[1],1)}</td>`:'<td class="mute">–</td>';
+$('atab').innerHTML='<table><thead><tr><th>Day (UTC)</th><th>Binance net</th><th>Bybit net</th><th>Both</th></tr></thead><tbody>'+r.slice().reverse().map((d,i)=>`<tr><td>${esc(d.date)}</td>${c(d.binance)}${c(d.bybit)}<td><b>${usd(N[n-1-i],1)}</b></td></tr>`).join('')+'</tbody></table>'}
+const draw=()=>{if(S){price();hero();venues();flow();near();arch()}};if(LOCAL){archLoad();setInterval(archLoad,6e5)}
+const t00=now();function load(){tidy();S=sum(win);draw();if(!S.venues.some(v=>v.hi)&&now()-t00>15e3){$('hero').textContent='No exchange can be reached';$('sub').textContent='If you are looking at a preview, download the file and open it in Chrome. Otherwise check your connection.'}}
+$('nf').onchange=async e=>{try{const q=JSON.parse(await e.target.files[0].text()),g={};for(const r of q){const a=/zec/i.test(r.from_asset),b=/zec/i.test(r.to_asset);if(a==b)continue;const d=g[String(r.date).slice(0,10)]??=[0,0,0];d[b?0:1]+=+r.volume_usd||0;d[2]+=+r.swap_count||0}const k=Object.keys(g).sort().slice(-30);if(!k.length)throw 0;NEAR={rows:k.map(x=>[x,...g[x]]),err:null};mem.set('near',JSON.stringify(NEAR.rows));load()}catch{$('nsub').textContent='That file is not the ZEC Stats data. Save the linked page and choose that file.'}e.target.value=''};
+try{const o=JSON.parse(mem.get('near','null'));if(o&&o.at(-1)[0]>=NEAR.rows.at(-1)[0])NEAR.rows=o}catch{}
+V.forEach(run);load();setInterval(load,2500);setInterval(feed,2500);addEventListener('resize',draw)}
+</script></body></html>
