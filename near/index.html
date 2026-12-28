@@ -33,7 +33,7 @@ a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch
 <div class="grid" id="wwrap" style="grid-template-columns:minmax(0,1fr);display:none"><section><h2>On-chain whales</h2><div class="small mute" id="wsub"></div><div id="whales"></div><p class="small mute" id="wnote" style="margin:12px 0 0"></p></section></div>
 <footer class="small mute">
 <p><b>How to read it:</b> every trade has a buyer and a seller. "Net" counts who crossed the spread: aggressive buyers paying the ask minus aggressive sellers hitting the bid. Positive means buyers were pushier.</p>
-<p><b>Sources:</b> Coinalyze 1-hour bars for Binance, Coinbase, Bybit, Kraken and Bitstamp spot and Binance, Bybit, OKX, Gate and Hyperliquid futures (checked against Binance, OKX and Hyperliquid's own data on Dec 26: they match). OKX spot comes from OKX directly. Not covered: Gate, Bitget, MEXC and KuCoin spot. Updated every 15 minutes; the newest hour is still filling.</p>
+<p><b>Sources:</b> Coinalyze 1-hour bars for Binance, Coinbase, Bybit, Kraken and Bitstamp spot and Binance, Bybit, OKX, Gate and Hyperliquid futures (checked against Binance, OKX and Hyperliquid's own data on Dec 26: they match). OKX, Gate, MEXC and Bitget spot come from each exchange's own trade history. KuCoin spot is recorded by our own always-on recorder (KuCoin only shows its last few minutes of trades), so it starts on Dec 28. Updated every 15 minutes; the newest hour is still filling.</p>
 </footer></div><div id="tip"></div>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
