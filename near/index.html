@@ -22,37 +22,40 @@ a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:14px}}
 </style></head><body><div class="wrap">
 <header><h1>NEAR Flow</h1><span id="px" style="font-variant-numeric:tabular-nums"></span><span class="sp"></span>
-<div class="seg" id="wins" role="group" aria-label="Time window"><button data-h="4">4h</button><button data-h="24" aria-pressed="true">24h</button><button data-h="168">7d</button></div>
+<div class="seg" id="wins" role="group" aria-label="Time window"><button data-m="5" class="fast">5m</button><button data-m="15" class="fast">15m</button><button data-m="60" class="fast">1h</button><button data-m="240">4h</button><button data-m="1440" aria-pressed="true">24h</button><button data-m="10080">7d</button></div>
 <a class="small" href="../">ZEC Flow →</a></header>
 <p class="hero" id="hero">Loading…</p><div class="small mute" id="sub"></div>
 <div class="grid">
 <section><h2>By exchange</h2><div class="small mute">Aggressive buys minus aggressive sells, USD, over the chosen window.</div><div id="ven"></div></section>
-<section><h2>Hour by hour</h2><div class="small mute" id="hsub">Net per hour: spot on top, futures below. The line is the price.</div><svg id="hrs" height="300" role="img" aria-label="Hourly net spot and futures flow with price"></svg></section>
+<section><h2 id="htitle">Hour by hour</h2><div class="small mute" id="hsub">Net per hour: spot on top, futures below. The line is the price.</div><svg id="hrs" height="300" role="img" aria-label="Hourly net spot and futures flow with price"></svg></section>
 </div>
 <div class="grid" style="grid-template-columns:minmax(0,1fr)"><section><h2>Day by day</h2><div class="small mute">Central Time days. The current day is partial.</div><div id="days"></div></section></div>
 <div class="grid" id="wwrap" style="grid-template-columns:minmax(0,1fr);display:none"><section><h2>On-chain whales</h2><div class="small mute" id="wsub"></div><div id="whales"></div><p class="small mute" id="wnote" style="margin:12px 0 0"></p></section></div>
 <footer class="small mute">
 <p><b>How to read it:</b> every trade has a buyer and a seller. "Net" counts who crossed the spread: aggressive buyers paying the ask minus aggressive sellers hitting the bid. Positive means buyers were pushier.</p>
-<p><b>Sources:</b> Coinalyze 1-hour bars for Binance, Coinbase, Bybit, Kraken and Bitstamp spot and Binance, Bybit, OKX, Gate and Hyperliquid futures (checked against Binance, OKX and Hyperliquid's own data on Dec 26: they match). OKX, Gate, MEXC and Bitget spot come from each exchange's own trade history. KuCoin spot is recorded by our own always-on recorder (KuCoin only shows its last few minutes of trades), so it starts on Dec 28. Updated every 15 minutes; the newest hour is still filling.</p>
+<p><b>Sources:</b> Coinalyze 1-hour bars for Binance, Coinbase, Bybit, Kraken and Bitstamp spot and Binance, Bybit, OKX, Gate and Hyperliquid futures (checked against Binance, OKX and Hyperliquid's own data on Dec 26: they match). OKX, Gate, MEXC and Bitget spot come from each exchange's own trade history. KuCoin spot is recorded by our own always-on recorder (KuCoin only shows its last few minutes of trades), so it starts on Dec 28. Windows of 4 hours or less use 5-minute bars from the same sources and show only completed 5-minute periods. This local page updates every 5 minutes; the newest hour is still filling. The public copy updates hourly, so it has no 5m, 15m or 1h windows.</p>
 </footer></div><div id="tip"></div>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const col=v=>v>=0?'var(--buy)':'var(--sell)';
 const usd=(v,sign)=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(a<1e7?2:1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a.toFixed(0);return(v<0?'−':sign&&v>0?'+':'')+'$'+t};
 const tip=(e,t)=>{const d=$('tip');d.textContent=t;d.style.display='block';d.style.left=Math.min(e.clientX+14,innerWidth-d.offsetWidth-8)+'px';d.style.top=(e.clientY+14)+'px'},untip=()=>$('tip').style.display='none';
-let D=null,W=null,win=24;
+let D=null,W=null,win=1440;const LOCAL=["127.0.0.1","localhost"].includes(location.hostname);
 const net=(h,k)=>Object.values(h[k]||{}).reduce((a,[b,s])=>a+b-s,0),vol=(h,k)=>Object.values(h[k]||{}).reduce((a,[b,s])=>a+b+s,0);
 async function load(){try{D=await (await fetch('data/flow.json',{cache:'no-store'})).json()}catch{D={error:'Could not load the data file.'}}
 try{const r=await fetch('data/whales.json',{cache:'no-store'});W=r.ok?await r.json():null}catch{W=null}draw()}
 function draw(){if(!D)return;if(!D.hours){$('hero').textContent=D.error||'No data yet.';return}
-const H=Object.entries(D.hours).map(([t,v])=>[+t,v]).sort((a,b)=>a[0]-b[0]),now=Date.now()/1e3,sel=H.filter(([t])=>t>now-win*3600-3600).slice(-win);
-const last=H.filter(([,v])=>v.px).at(-1),first=sel.find(([,v])=>v.px);
-if(last){const ch=first?(last[1].px/first[1].px-1)*100:0;$('px').innerHTML=`$${last[1].px.toFixed(3)} <span style="color:${col(ch)}">${ch>=0?'+':''}${ch.toFixed(1)}%</span> <span class="small mute">${win<168?win+'h':'7d'}</span>`}
+const H=Object.entries(D.hours).map(([t,v])=>[+t,v]).sort((a,b)=>a[0]-b[0]),now=Date.now()/1e3,fast=win<=240&&D.m5,bin=fast?300:3600;
+const M5=fast?Object.entries(D.m5).map(([t,v])=>[+t,v]).sort((a,b)=>a[0]-b[0]).filter(([t])=>t+300<=D.updated):[];
+const sel=fast?M5.slice(-win/5):H.filter(([t])=>t>now-win*60-3600).slice(-win/60);
+const chart=fast?M5.slice(-Math.max(24,win/5)):sel,endT=fast&&sel.length?sel.at(-1)[0]+300:null;
+const last=(fast?M5:H).filter(([,v])=>v.px).at(-1),first=sel.find(([,v])=>v.px),wn={5:'5m',15:'15m',60:'1h',240:'4h',1440:'24h',10080:'7d'}[win];
+if(last){const ch=first?(last[1].px/first[1].px-1)*100:0;$('px').innerHTML=`$${last[1].px.toFixed(3)} <span style="color:${col(ch)}">${ch>=0?'+':''}${ch.toFixed(1)}%</span> <span class="small mute">${wn}</span>`}
 const S=sel.reduce((a,[,h])=>a+net(h,'spot'),0),P=sel.reduce((a,[,h])=>a+net(h,'perps'),0),SV=sel.reduce((a,[,h])=>a+vol(h,'spot'),0),PV=sel.reduce((a,[,h])=>a+vol(h,'perps'),0);
-const wl=win<168?`last ${win} hours`:'last 7 days';
+const tm=t=>new Date(t*1e3).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),wl={5:'last 5 minutes',15:'last 15 minutes',60:'last hour',240:'last 4 hours',1440:'last 24 hours',10080:'last 7 days'}[win]+(endT?` (to ${tm(endT)})`:'');
 $('hero').innerHTML=`Spot <span style="color:${col(S)}">${S>=0?'buyers':'sellers'} ${usd(S,1)}</span>, futures <span style="color:${col(P)}">${usd(P,1)}</span> over the ${wl}`;
 const ago=Math.round((now-D.updated)/60),er=Object.entries(D.errors||{}).map(e=>e.join(': ')).join('; ');
-$('sub').textContent=`Spot volume ${usd(SV)} (${SV?Math.round((SV+S)/2/SV*100):0}% buys), futures ${usd(PV)} (${PV?Math.round((PV+P)/2/PV*100):0}% buys). Updated ${ago<1?'just now':ago+' min ago'}.`+(ago>40?' The collector may be stuck.':'')+(er?' Error: '+er:'');
+$('sub').textContent=`Spot volume ${usd(SV)} (${SV?Math.round((SV+S)/2/SV*100):0}% buys), futures ${usd(PV)} (${PV?Math.round((PV+P)/2/PV*100):0}% buys). Updated ${ago<1?'just now':ago+' min ago'}.`+(ago>(LOCAL?15:80)?' The collector may be stuck.':'')+(er?' Error: '+er:'');
 // venues
 const agg=k=>{const o={};sel.forEach(([,h])=>Object.entries(h[k]||{}).forEach(([v,[b,s]])=>{o[v]=o[v]||[0,0];o[v][0]+=b;o[v][1]+=s}));return Object.entries(o).sort((a,b)=>(b[1][0]+b[1][1])-(a[1][0]+a[1][1]))};
 const sp=agg('spot'),pp=agg('perps'),mx=Math.max(1,...[...sp,...pp].map(([,[b,s]])=>Math.abs(b-s)));
@@ -60,13 +63,14 @@ const row=([v,[b,s]])=>{const n=b-s,w=Math.abs(n)/mx*50;return`<tr><td>${esc(v)}
 const sumr=(l,a)=>{const b=a.reduce((x,[,v])=>x+v[0],0),s=a.reduce((x,[,v])=>x+v[1],0);return`<tr class="sum"><td>${l}</td><td>${usd(b+s)}</td><td>${Math.round(b/(b+s||1)*100)}%</td><td style="color:${col(b-s)}">${usd(b-s,1)}</td><td></td></tr>`};
 $('ven').innerHTML=`<table><thead><tr><th>Exchange</th><th>Volume</th><th>Buys</th><th>Net</th><th></th></tr></thead><tbody><tr class="head"><td colspan="5">Spot</td></tr>${sp.map(row).join('')}${sumr('All spot',sp)}<tr class="head"><td colspan="5">Futures</td></tr>${pp.map(row).join('')}${sumr('All futures',pp)}</tbody></table>`;
 // hourly chart
-const g=$('hrs'),w=g.clientWidth,L=58,R=46,iw=w-L-R,n=sel.length,ms=Math.max(1,...sel.map(([,h])=>Math.abs(net(h,'spot')))),mp=Math.max(1,...sel.map(([,h])=>Math.abs(net(h,'perps')))),bw=Math.max(1,Math.min(16,iw/n-2)),x=i=>L+iw*(i+.5)/n;
-const zs=70,zp=210,hh=58,pxs=sel.map(([,h])=>h.px).filter(Boolean),pl=Math.min(...pxs),ph=Math.max(...pxs),py=p=>20+(1-(p-pl)/((ph-pl)||1))*240;
+$('htitle').textContent=fast?'Every 5 minutes':'Hour by hour';$('hsub').textContent=fast?`Net per 5 minutes, last ${chart.length*5>=120?chart.length/12+' hours':chart.length*5+' minutes'}: spot on top, futures below. The line is the price.`:'Net per hour: spot on top, futures below. The line is the price.';
+const g=$('hrs'),w=g.clientWidth,L=58,R=46,iw=w-L-R,n=chart.length,ms=Math.max(1,...chart.map(([,h])=>Math.abs(net(h,'spot')))),mp=Math.max(1,...chart.map(([,h])=>Math.abs(net(h,'perps')))),bw=Math.max(1,Math.min(16,iw/n-2)),x=i=>L+iw*(i+.5)/n;
+const zs=70,zp=210,hh=58,pxs=chart.map(([,h])=>h.px).filter(Boolean),pl=Math.min(...pxs),ph=Math.max(...pxs),py=p=>20+(1-(p-pl)/((ph-pl)||1))*240;
 let s=`<text x="${L-8}" y="${zs+4}" text-anchor="end">spot</text><text x="${L-8}" y="${zp+4}" text-anchor="end">futures</text><line x1="${L}" x2="${w-R}" y1="${zs}" y2="${zs}" stroke="var(--mute)" opacity=".5"/><line x1="${L}" x2="${w-R}" y1="${zp}" y2="${zp}" stroke="var(--mute)" opacity=".5"/>`;
-sel.forEach(([t,h],i)=>{const a=net(h,'spot'),b=net(h,'perps'),qa=Math.max(1,Math.abs(a)/ms*hh),qb=Math.max(1,Math.abs(b)/mp*hh);s+=`<rect x="${x(i)-bw/2}" width="${bw}" y="${a>=0?zs-qa:zs}" height="${qa}" fill="${col(a)}"/><rect x="${x(i)-bw/2}" width="${bw}" y="${b>=0?zp-qb:zp}" height="${qb}" fill="${col(b)}"/>`});
-if(pxs.length>1)s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" opacity=".7" points="${sel.map(([,h],i)=>h.px?`${x(i)},${py(h.px)}`:'').filter(Boolean).join(' ')}"/><text x="${w-R+6}" y="${py(ph)+4}">$${ph.toFixed(3)}</text><text x="${w-R+6}" y="${py(pl)+4}">$${pl.toFixed(3)}</text>`;
-const step=Math.ceil(n/8);sel.forEach(([t],i)=>{if(i%step==0)s+=`<text x="${x(i)}" y="294" text-anchor="middle">${new Date(t*1e3).toLocaleString([],win>24?{month:'numeric',day:'numeric',hour:'numeric'}:{hour:'numeric'})}</text>`});
-g.innerHTML=s;g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n);if(i<0||i>=n)return untip();const[t,h]=sel[i];tip(e,`${new Date(t*1e3).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}${t+3600>now?'  (still filling)':''}\nSpot     ${usd(net(h,'spot'),1)}  of ${usd(vol(h,'spot'))}\nFutures  ${usd(net(h,'perps'),1)}  of ${usd(vol(h,'perps'))}`+(h.px?`\nPrice    $${h.px.toFixed(3)}`:''))};g.onmouseleave=untip;
+chart.forEach(([t,h],i)=>{const a=net(h,'spot'),b=net(h,'perps'),qa=Math.max(1,Math.abs(a)/ms*hh),qb=Math.max(1,Math.abs(b)/mp*hh);s+=`<rect x="${x(i)-bw/2}" width="${bw}" y="${a>=0?zs-qa:zs}" height="${qa}" fill="${col(a)}"/><rect x="${x(i)-bw/2}" width="${bw}" y="${b>=0?zp-qb:zp}" height="${qb}" fill="${col(b)}"/>`});
+if(pxs.length>1)s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" opacity=".7" points="${chart.map(([,h],i)=>h.px?`${x(i)},${py(h.px)}`:'').filter(Boolean).join(' ')}"/><text x="${w-R+6}" y="${py(ph)+4}">$${ph.toFixed(3)}</text><text x="${w-R+6}" y="${py(pl)+4}">$${pl.toFixed(3)}</text>`;
+const step=Math.ceil(n/8);chart.forEach(([t],i)=>{if(i%step==0)s+=`<text x="${x(i)}" y="294" text-anchor="middle">${new Date(t*1e3).toLocaleString([],win>1440?{month:'numeric',day:'numeric',hour:'numeric'}:{hour:'numeric',minute:fast?'2-digit':undefined})}</text>`});
+g.innerHTML=s;g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n);if(i<0||i>=n)return untip();const[t,h]=chart[i];tip(e,`${new Date(t*1e3).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}${t+bin>now?'  (still filling)':''}\nSpot     ${usd(net(h,'spot'),1)}  of ${usd(vol(h,'spot'))}\nFutures  ${usd(net(h,'perps'),1)}  of ${usd(vol(h,'perps'))}`+(h.px?`\nPrice    $${h.px.toFixed(3)}`:''))};g.onmouseleave=untip;
 // days
 const dd={};H.forEach(([t,h])=>{const k=new Date(t*1e3).toLocaleDateString('en-CA');const d=dd[k]=dd[k]||{s:0,p:0,sv:0,pv:0,px:null};d.s+=net(h,'spot');d.p+=net(h,'perps');d.sv+=vol(h,'spot');d.pv+=vol(h,'perps');if(h.px)d.px=h.px});
 const dk=Object.keys(dd).sort().slice(-14).reverse();
@@ -79,6 +83,7 @@ const dk=Object.keys(W.days).sort().slice(-14).reverse();
 const ev=W.events.slice(-15).reverse().map(e=>`<tr><td>${esc(new Date(e.ts*1e3).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</td><td style="text-align:left;color:${e.type=='STAKE'?'var(--buy)':'var(--sell)'}">${e.type=='STAKE'?'Staked':e.type=='UNSTAKE'?'Unstaked':'Withdrew'}</td><td>${nf(e.near)}</td><td>${px?usd(e.near*px):''}</td><td style="text-align:left"><a href="https://nearblocks.io/txns/${esc(e.tx)}" target="_blank" rel="noopener">${esc(e.acct.length>24?e.acct.slice(0,10)+'…':e.acct)}</a> <span class="mute small">at ${esc(e.pool.split('.')[0])}</span></td></tr>`).join('');
 $('whales').innerHTML=`<table><thead><tr><th>Day (CT)</th><th>Staked</th><th>Unstaked</th><th>Withdrawn</th><th>Net staked</th><th>Liquid-staking rebalancing</th></tr></thead><tbody>${dk.map(k=>{const d=W.days[k],n=d.stake-d.unstake;return`<tr><td>${k}</td><td>${nf(d.stake)}</td><td>${nf(d.unstake)}</td><td>${nf(d.withdraw)}</td><td style="color:${col(n)}"><b>${n>0?'+':''}${nf(n)}</b></td><td class="mute">${nf(d.lst)}</td></tr>`}).join('')}</tbody></table>`+(ev?`<p class="small mute" style="margin:12px 0 4px">Latest big moves</p><table><tbody>${ev}</tbody></table>`:'<p class="mute">No big moves yet.</p>');
 $('wnote').innerHTML='<b>Unstaked</b> NEAR unlocks about 2 days later, so big unstakes are an early warning of coins that may be sold. <b>Withdrawn</b> means it is back in the owner\'s wallet and can be sold now. <b>Staked</b> means coins locked up. Liquid-staking protocols (Meta Pool, LiNEAR, Rhea) move stake between validators all day, so they are shown separately and left out of the list and alerts. Not covered yet: NEAR moving to and from exchanges, because there is no trustworthy free list of exchange wallets on NEAR. Alerts: unstakes or withdrawals of '+nf(W.alert)+' or more.'}
-$('wins').onclick=e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.h;[...$('wins').children].forEach(x=>x.setAttribute('aria-pressed',x==b));draw()};
+if(!LOCAL)document.querySelectorAll('#wins .fast').forEach(b=>b.remove());
+$('wins').onclick=e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.m;[...$('wins').children].forEach(x=>x.setAttribute('aria-pressed',x==b));draw()};
 addEventListener('resize',draw);load();setInterval(load,3e5);
 </script></body></html>
