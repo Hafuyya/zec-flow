@@ -2,7 +2,7 @@
 // Page markup: <div id="oi" data-coin="ZEC" data-web="near/data/oi.json"></div>
 // Wrapped in a function: both pages have their own draw() and load(), which must not be overwritten.
 (()=>{
-const box=document.getElementById('oi'),coin=box.dataset.coin,local=['127.0.0.1','localhost'].includes(location.hostname),src=local?'/x/oi':box.dataset.web;
+const box=document.getElementById('oi'),coin=box.dataset.coin,local=['127.0.0.1','localhost'].includes(location.hostname),src=local?(box.dataset.local||'/x/oi'):box.dataset.web,note=box.dataset.note||'Binance, Bybit, OKX and Hyperliquid come from Coinalyze, and Gate from its own data. Smaller exchanges are not included.';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const num=(v,d=2)=>{const a=Math.abs(v);return a>=1e9?(a/1e9).toFixed(d)+'B':a>=1e6?(a/1e6).toFixed(a<1e7?2:1)+'M':a>=1e3?(a/1e3).toFixed(a<1e4?1:0)+'K':a.toFixed(0)};
 const pct=v=>v==null?'–':(v>=0?'+':'−')+Math.abs(v).toFixed(1)+'%',col=v=>v==null?'var(--mute)':v>=0?'var(--buy)':'var(--sell)',price=p=>'$'+(p>=100?p.toLocaleString('en-US',{maximumFractionDigits:0}):p.toFixed(3));
@@ -11,7 +11,7 @@ let D=null,err='',win=1440;
 box.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between"><div><h2>Open interest (futures positions still open)</h2><div class="small mute" id="oisub">Loading…</div></div><div class="seg" role="group" aria-label="Open interest window">${[[240,'4h'],[1440,'24h'],[10080,'7d']].map(([m,l])=>`<button data-m="${m}" aria-pressed="${m==win}">${l}</button>`).join('')}</div></div>
 <p id="oihead" style="font-size:20px;font-weight:650;line-height:1.3;margin:14px 0 2px"></p><p id="oimean" style="margin:0"></p>
 <svg id="oisvg" height="250" role="img" aria-label="Open interest in ${coin} with price"></svg><div id="oitab" style="overflow-x:auto"></div>
-<p class="small mute" style="margin:12px 0 0"><b>Open interest</b> is the size of all futures positions open right now. It goes up when new positions are opened and down when they are closed. Every position has a buyer and a seller, so it shows how much leverage is in the market, not which way people are betting. Changes are counted in ${coin}, so a price move alone doesn't change them. Binance, Bybit, OKX and Hyperliquid come from Coinalyze, and Gate from its own data. Smaller exchanges are not included.</p>`;
+<p class="small mute" style="margin:12px 0 0"><b>Open interest</b> is the size of all futures positions open right now. It goes up when new positions are opened and down when they are closed. Every position has a buyer and a seller, so it shows how much leverage is in the market, not which way people are betting. Changes are counted in ${coin}, so a price move alone doesn't change them. ${esc(note)}</p>`;
 const $=id=>document.getElementById(id);
 // Only readings with every exchange present, so one missing venue never looks like a drop.
 const series=res=>{let px=null;return Object.entries(D[coin][res]).map(([t,x])=>{px=x.px||px;return{t:+t,v:x.v,px}}).filter(p=>p.px&&D.venues.every(v=>p.v[v]))};
@@ -38,7 +38,7 @@ tipEl.textContent=`${new Date(p.t*1e3).toLocaleString([],{weekday:'short',month:
 g.onmouseleave=()=>{const c=$('oicur');if(c)c.setAttribute('visibility','hidden');untip()}}
 const cols=[[60,'1h'],[240,'4h'],[1440,'24h'],[10080,'7d']],bs=cols.map(([m])=>before(m5,h1,last,m)),tot=sum(last);
 const row=(name,f,c='')=>`<tr class="${c}"><td>${esc(name)}</td><td>$${num(f(last)*last.px)}</td><td>${num(f(last))}</td><td>${Math.round(f(last)/tot*100)}%</td>${bs.map(q=>{const x=q&&(f(last)/f(q)-1)*100;return`<td style="color:${col(x)}">${pct(x)}</td>`}).join('')}</tr>`;
-$('oitab').innerHTML=`<table><thead><tr><th>Exchange</th><th>Open now</th><th>In ${coin}</th><th>Share</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${[...D.venues].sort((a,z)=>last.v[z]-last.v[a]).map(v=>row(v,p=>p.v[v])).join('')}${row('All five',sum,'sum')}</tbody></table>`}
+$('oitab').innerHTML=`<table><thead><tr><th>Exchange</th><th>Open now</th><th>In ${coin}</th><th>Share</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${[...D.venues].sort((a,z)=>last.v[z]-last.v[a]).map(v=>row(v,p=>p.v[v])).join('')}${row(D.venues.length==5?'All five':'Total',sum,'sum')}</tbody></table>`}
 async function load(){try{const r=await fetch(src,{cache:'no-store'});if(!r.ok)throw 0;D=await r.json()}catch{err='Could not load open interest.'}draw()}
 box.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.m;box.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x==b));draw()};
 addEventListener('resize',draw);load();setInterval(load,3e5);
