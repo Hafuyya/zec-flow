@@ -29,6 +29,7 @@ a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch
 <section><h2>By exchange</h2><div class="small mute">Aggressive buys minus aggressive sells, USD, over the chosen window.</div><div id="ven"></div></section>
 <section><h2 id="htitle">Hour by hour</h2><div class="small mute" id="hsub">Net per hour: spot on top, futures below. The line is the price.</div><svg id="hrs" height="300" role="img" aria-label="Hourly net spot and futures flow with price"></svg></section>
 </div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr)"><section id="oi" data-coin="NEAR" data-web="data/oi.json"></section></div>
 <div class="grid" style="grid-template-columns:minmax(0,1fr)"><section><h2>Day by day</h2><div class="small mute">Central Time days. The current day is partial.</div><div id="days"></div></section></div>
 <div class="grid" id="wwrap" style="grid-template-columns:minmax(0,1fr);display:none"><section><h2>On-chain whales</h2><div class="small mute" id="wsub"></div><div id="whales"></div><p class="small mute" id="wnote" style="margin:12px 0 0"></p></section></div>
 <footer class="small mute">
@@ -86,4 +87,4 @@ $('wnote').innerHTML='<b>Unstaked</b> NEAR unlocks about 2 days later, so big un
 if(!LOCAL)document.querySelectorAll('#wins .fast').forEach(b=>b.remove());
 $('wins').onclick=e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.m;[...$('wins').children].forEach(x=>x.setAttribute('aria-pressed',x==b));draw()};
 addEventListener('resize',draw);load();setInterval(load,3e5);
-</script></body></html>
+</script><script src="../oi.js"></script></body></html>
