@@ -1,0 +1,102 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>PEARL Flow</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#101010);--card:light-dark(#fff,#191919);--ink:light-dark(#191919,#efefef);
+--mute:light-dark(#5f5f5f,#a3a3a3);--line:light-dark(#dededa,#333);--buy:light-dark(#257de0,#338ced);--sell:light-dark(#ec4647,#eb6263)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,Ubuntu,sans-serif}
+.wrap{max-width:1360px;margin:auto;padding:20px}header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:18px}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0 0 2px}.sp{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+button{font:inherit;color:inherit;background:var(--card);border:0;min-height:38px;padding:0 13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--card)}:focus-visible{outline:2px solid var(--buy);outline-offset:2px}
+.hero{font-size:clamp(26px,3.6vw,40px);line-height:1.15;font-weight:650;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+.mute{color:var(--mute)}.small{font-size:13px}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{font-weight:500;color:var(--mute);font-size:13px;text-align:right;padding:6px 8px}
+td{padding:7px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left;padding-left:0}
+tr.sum td{font-weight:650}tr.head td{color:var(--mute);font-size:13px;border-top:0;padding-top:14px}
+.bar{width:26%;position:relative}.bar i{position:absolute;top:calc(50% - 7px);height:14px;border-radius:2px}.bar b{position:absolute;left:50%;top:5px;bottom:5px;width:1px;background:var(--mute);opacity:.5}
+svg{display:block;width:100%;overflow:visible;margin-top:12px}svg text{fill:var(--mute);font-size:12px}
+#tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--card);border-radius:8px;padding:8px 11px;font-size:13px;display:none;z-index:9;white-space:pre;font-variant-numeric:tabular-nums}
+a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:14px}}
+</style></head><body><div class="wrap">
+<header><h1>PEARL Flow</h1><span id="px" style="font-variant-numeric:tabular-nums"></span><span class="sp"></span>
+<div class="seg" id="wins" role="group" aria-label="Time window"><button data-m="5" class="fast">5m</button><button data-m="15" class="fast">15m</button><button data-m="60" class="fast">1h</button><button data-m="240">4h</button><button data-m="1440" aria-pressed="true">24h</button><button data-m="10080">7d</button></div>
+<a class="small" href="../">ZEC Flow →</a><a class="small" href="../near/">NEAR Flow →</a></header>
+<p class="hero" id="hero">Loading…</p><div class="small mute" id="sub"></div>
+<div class="grid">
+<section><h2>By exchange</h2><div class="small mute">Aggressive buys minus aggressive sells, USD, over the chosen window.</div><div id="ven"></div></section>
+<section><h2 id="htitle">Hour by hour</h2><div class="small mute" id="hsub">Net spot buying per hour. The line is the price.</div><svg id="hrs" height="300" role="img" aria-label="Hourly net spot flow with price"></svg></section>
+</div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr)"><section id="oi" data-coin="PEARL" data-local="/x/pearl-oi" data-web="data/oi.json" data-note="Hyperliquid and Lighter are the two exchanges with meaningful PEARL futures; both list it as PRL. They don't publish past open interest, so this history starts on Jan 1, 2027."></section></div>
+<div class="grid" style="grid-template-columns:minmax(0,1fr)"><section><h2>Day by day</h2><div class="small mute">Central Time days. The current day is partial.</div><div id="days"></div></section></div>
+<div class="grid" id="cwrap"><section><h2>PEARL held on exchanges</h2><div class="small mute" id="exsub"></div><p id="exhead" style="font-size:20px;font-weight:650;line-height:1.3;margin:14px 0 2px"></p><p id="exmean" style="margin:0"></p><svg id="exsvg" height="210" role="img" aria-label="Daily net PEARL onto and off exchanges"></svg><div id="extab" style="overflow-x:auto"></div></section>
+<section><h2>Big holders</h2><div class="small mute" id="whsub"></div><div id="wal" style="overflow-x:auto"></div><div id="own" style="overflow-x:auto"></div><p class="small mute" style="margin:12px 0 0">Names marked (lead) are Kairos Research's guesses, not confirmed. Coins can be bought, mined or moved from another wallet, so a growing balance isn't always buying, and a deposit to an exchange isn't proof of a sale.</p></section></div>
+<footer class="small mute">
+<p><b>How to read it:</b> every trade has a buyer and a seller. "Net" counts who crossed the spread: aggressive buyers paying the ask minus aggressive sellers hitting the bid. Positive means buyers were pushier.</p>
+<p><b>Trades:</b> Coinbase and Kraken come from Coinalyze, Gate and MEXC from their own trade history, and BigONE from our own recorder (since Jan 1, 2027). SafeTrade is a big PEARL market but blocks automated reading, so its trades aren't counted. LBank is left out because most of its trades are tiny, bot-sized ones. PEARL is not the same coin as Perle, which several exchanges list as PRL. Windows of 4 hours or less use completed 5-minute periods.</p>
+<p><b>On-chain:</b> exchange balances and holders are from <a href="https://prl.kairosresear.ch" target="_blank" rel="noopener">Kairos Research, Pearl (PEARL) onchain dashboard</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, updated about once a day. Kairos says it may hold PEARL. Watched wallet balances are checked every 3 hours through PRLScan.</p>
+</footer></div><div id="tip"></div>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const col=v=>v>=0?'var(--buy)':'var(--sell)';
+const usd=(v,sign)=>{const a=Math.abs(v),t=a>=1e9?(a/1e9).toFixed(2)+'B':a>=1e6?(a/1e6).toFixed(a<1e7?2:1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a.toFixed(0);return(v<0?'−':sign&&v>0?'+':'')+'$'+t};
+const tip=(e,t)=>{const d=$('tip');d.textContent=t;d.style.display='block';d.style.left=Math.min(e.clientX+14,innerWidth-d.offsetWidth-8)+'px';d.style.top=(e.clientY+14)+'px'},untip=()=>$('tip').style.display='none';
+let D=null,W=null,win=1440;const LOCAL=["127.0.0.1","localhost"].includes(location.hostname);
+const net=(h,k)=>Object.values(h[k]||{}).reduce((a,[b,s])=>a+b-s,0),vol=(h,k)=>Object.values(h[k]||{}).reduce((a,[b,s])=>a+b+s,0);
+async function load(){try{D=await (await fetch('data/flow.json',{cache:'no-store'})).json()}catch{D={error:'Could not load the data file.'}}
+try{const r=await fetch('data/onchain.json',{cache:'no-store'});W=r.ok?await r.json():null}catch{W=null}draw()}
+function draw(){if(!D)return;if(!D.hours){$('hero').textContent=D.error||'No data yet.';return}
+const H=Object.entries(D.hours).map(([t,v])=>[+t,v]).sort((a,b)=>a[0]-b[0]),now=Date.now()/1e3,fast=win<=240&&D.m5,bin=fast?300:3600;
+const M5=fast?Object.entries(D.m5).map(([t,v])=>[+t,v]).sort((a,b)=>a[0]-b[0]).filter(([t])=>t+300<=D.updated):[];
+const sel=fast?M5.slice(-win/5):H.filter(([t])=>t>now-win*60-3600).slice(-win/60);
+const chart=fast?M5.slice(-Math.max(24,win/5)):sel,endT=fast&&sel.length?sel.at(-1)[0]+300:null;
+const last=(fast?M5:H).filter(([,v])=>v.px).at(-1),first=sel.find(([,v])=>v.px),wn={5:'5m',15:'15m',60:'1h',240:'4h',1440:'24h',10080:'7d'}[win];
+if(last){const ch=first?(last[1].px/first[1].px-1)*100:0;$('px').innerHTML=`$${last[1].px.toFixed(3)} <span style="color:${col(ch)}">${ch>=0?'+':''}${ch.toFixed(1)}%</span> <span class="small mute">${wn}</span>`}
+const S=sel.reduce((a,[,h])=>a+net(h,'spot'),0),SV=sel.reduce((a,[,h])=>a+vol(h,'spot'),0);
+const tm=t=>new Date(t*1e3).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),wl={5:'last 5 minutes',15:'last 15 minutes',60:'last hour',240:'last 4 hours',1440:'last 24 hours',10080:'last 7 days'}[win]+(endT?` (to ${tm(endT)})`:'');
+$('hero').innerHTML=`Spot <span style="color:${col(S)}">${S>=0?'buyers':'sellers'} ahead by ${usd(Math.abs(S))}</span> over the ${wl}`;
+const ago=Math.round((now-D.updated)/60),er=Object.entries(D.errors||{}).map(e=>e.join(': ')).join('; ');
+$('sub').textContent=`Spot volume ${usd(SV)} (${SV?Math.round((SV+S)/2/SV*100):0}% buys). Updated ${ago<1?'just now':ago+' min ago'}.`+(ago>(LOCAL?15:80)?' The collector may be stuck.':'')+(er?' Error: '+er:'');
+// venues
+const agg=k=>{const o={};sel.forEach(([,h])=>Object.entries(h[k]||{}).forEach(([v,[b,s]])=>{o[v]=o[v]||[0,0];o[v][0]+=b;o[v][1]+=s}));return Object.entries(o).sort((a,b)=>(b[1][0]+b[1][1])-(a[1][0]+a[1][1]))};
+const sp=agg('spot'),mx=Math.max(1,...sp.map(([,[b,s]])=>Math.abs(b-s)));
+const row=([v,[b,s]])=>{const n=b-s,w=Math.abs(n)/mx*50;return`<tr><td>${esc(v)}</td><td>${usd(b+s)}</td><td>${Math.round(b/(b+s||1)*100)}%</td><td style="color:${col(n)}">${usd(n,1)}</td><td class="bar"><b></b><i style="background:${col(n)};${n>=0?'left:50%':'right:50%'};width:${w}%"></i></td></tr>`};
+const sumr=(l,a)=>{const b=a.reduce((x,[,v])=>x+v[0],0),s=a.reduce((x,[,v])=>x+v[1],0);return`<tr class="sum"><td>${l}</td><td>${usd(b+s)}</td><td>${Math.round(b/(b+s||1)*100)}%</td><td style="color:${col(b-s)}">${usd(b-s,1)}</td><td></td></tr>`};
+$('ven').innerHTML=`<table><thead><tr><th>Exchange</th><th>Volume</th><th>Buys</th><th>Net</th><th></th></tr></thead><tbody>${sp.map(row).join('')}${sumr('All spot',sp)}</tbody></table>`;
+// hourly chart
+$('htitle').textContent=fast?'Every 5 minutes':'Hour by hour';$('hsub').textContent=fast?`Net per 5 minutes, last ${chart.length*5>=120?chart.length/12+' hours':chart.length*5+' minutes'}: net spot buying. The line is the price.`:'Net spot buying per hour. The line is the price.';
+const g=$('hrs'),w=g.clientWidth,L=58,R=46,iw=w-L-R,n=chart.length,ms=Math.max(1,...chart.map(([,h])=>Math.abs(net(h,'spot')))),bw=Math.max(1,Math.min(16,iw/n-2)),x=i=>L+iw*(i+.5)/n;
+const zs=140,hh=118,pxs=chart.map(([,h])=>h.px).filter(Boolean),pl=Math.min(...pxs),ph=Math.max(...pxs),py=p=>20+(1-(p-pl)/((ph-pl)||1))*240;
+let s=`<text x="${L-8}" y="${zs-hh+4}" text-anchor="end">${usd(ms,1)}</text><text x="${L-8}" y="${zs+4}" text-anchor="end">0</text><text x="${L-8}" y="${zs+hh+4}" text-anchor="end">${usd(-ms)}</text><line x1="${L}" x2="${w-R}" y1="${zs}" y2="${zs}" stroke="var(--mute)" opacity=".5"/>`;
+chart.forEach(([t,h],i)=>{const a=net(h,'spot'),qa=Math.max(1,Math.abs(a)/ms*hh);s+=`<rect x="${x(i)-bw/2}" width="${bw}" y="${a>=0?zs-qa:zs}" height="${qa}" fill="${col(a)}"/>`});
+if(pxs.length>1)s+=`<polyline fill="none" stroke="var(--ink)" stroke-width="1.5" opacity=".7" points="${chart.map(([,h],i)=>h.px?`${x(i)},${py(h.px)}`:'').filter(Boolean).join(' ')}"/><text x="${w-R+6}" y="${py(ph)+4}">$${ph.toFixed(3)}</text><text x="${w-R+6}" y="${py(pl)+4}">$${pl.toFixed(3)}</text>`;
+const step=Math.ceil(n/8);chart.forEach(([t],i)=>{if(i%step==0)s+=`<text x="${x(i)}" y="294" text-anchor="middle">${new Date(t*1e3).toLocaleString([],win>1440?{month:'numeric',day:'numeric',hour:'numeric'}:{hour:'numeric',minute:fast?'2-digit':undefined})}</text>`});
+g.innerHTML=s;g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*n);if(i<0||i>=n)return untip();const[t,h]=chart[i];tip(e,`${new Date(t*1e3).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}${t+bin>now?'  (still filling)':''}\nSpot     ${usd(net(h,'spot'),1)}  of ${usd(vol(h,'spot'))}`+(h.px?`\nPrice    $${h.px.toFixed(3)}`:''))};g.onmouseleave=untip;
+// days
+const dd={};H.forEach(([t,h])=>{const k=new Date(t*1e3).toLocaleDateString('en-CA');const d=dd[k]=dd[k]||{s:0,sv:0,px:null,v:{}};d.s+=net(h,'spot');d.sv+=vol(h,'spot');Object.entries(h.spot).forEach(([v,[b,q]])=>d.v[v]=(d.v[v]||0)+b-q);if(h.px)d.px=h.px});
+const dk=Object.keys(dd).sort().slice(-31).reverse();
+$('days').innerHTML=`<table><thead><tr><th>Day (CT)</th><th>Spot volume</th><th>Spot net</th><th>Coinbase</th><th>Kraken</th><th>Gate</th><th>Last price</th></tr></thead><tbody>${dk.map(k=>{const d=dd[k];return`<tr><td>${k}</td><td>${usd(d.sv)}</td><td style="color:${col(d.s)}"><b>${usd(d.s,1)}</b></td>${['Coinbase','Kraken','Gate'].map(v=>`<td style="color:${col(d.v[v]||0)}">${v in d.v?usd(d.v[v],1):'–'}</td>`).join('')}<td>${d.px?'$'+d.px.toFixed(3):'–'}</td></tr>`}).join('')}</tbody></table>`;
+chain()}
+const pn=(v,sg)=>{const a=Math.abs(v);return(v<0?'−':sg&&v>0?'+':'')+(a>=1e6?(a/1e6).toFixed(a<1e7?2:1)+'M':a>=1e3?(a/1e3).toFixed(0)+'K':a.toFixed(0))};
+const addr=a=>`https://prl.kairosresear.ch/#addr=${encodeURIComponent(a)}`;
+function chain(){const K=W&&W.kairos;$('cwrap').style.display=K?'':'none';if(!K)return;
+const V=K.venues,t=k=>V.reduce((a,v)=>a+v[k],0),held=t('held'),er=Object.entries(W.errors||{}).map(e=>e.join(': ')).join('; '),old=(Date.now()/1e3-Date.parse(K.as_of)/1e3)/3600;
+$('exsub').textContent=`Kairos Research data as of ${new Date(K.as_of).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`+(old>54?' · older than usual':'')+'.'+(er?' Last check had a problem: '+er:'');
+const d7=t('d7'),d30=t('d30');$('exhead').innerHTML=`${pn(held)} PEARL on exchanges, <span style="color:${col(-d7)}">${pn(d7,1)}</span> in 7 days, <span style="color:${col(-d30)}">${pn(d30,1)}</span> in 30 days`;
+$('exmean').textContent=(d7<0&&d30>0?'Coins came off exchanges this week, but the month as a whole added more than it removed.':d7>0&&d30>0?'More coins keep arriving than leaving, so there is more available to sell.':d7<0?'Coins are leaving exchanges, so there is less available to sell.':'Coins came onto exchanges this week after leaving over the month.')+` About ${pn(K.issued30)} PEARL was mined in the last 30 days.`;
+const D0=Object.entries(K.days).slice(-30).map(([d,v])=>[d,Object.values(v).reduce((a,x)=>a+x[0],0),v]),g=$('exsvg'),w=g.clientWidth,L=52,iw=w-L-6,nn=D0.length,mx=Math.max(1,...D0.map(x=>Math.abs(x[1]))),z=95,hh=78,bw=Math.max(2,Math.min(18,iw/nn-3)),x=i=>L+iw*(i+.5)/nn,md=d=>new Date(d+'T12:00').toLocaleDateString([],{month:'short',day:'numeric'});
+let s=`<text x="${L-8}" y="${z-hh+4}" text-anchor="end">+${pn(mx)}</text><text x="${L-8}" y="${z+hh+4}" text-anchor="end">−${pn(mx)}</text><line x1="${L}" x2="${w-6}" y1="${z}" y2="${z}" stroke="var(--mute)" opacity=".5"/>`;
+D0.forEach(([d,v],i)=>{const q=Math.max(1,Math.abs(v)/mx*hh);s+=`<rect x="${x(i)-bw/2}" width="${bw}" y="${v>=0?z-q:z}" height="${q}" fill="${col(-v)}"/>`});const st=Math.ceil(nn/6);D0.forEach(([d],i)=>{if(i%st==0)s+=`<text x="${x(i)}" y="204" text-anchor="middle">${md(d)}</text>`});
+g.innerHTML=s;g.onmousemove=e=>{const i=Math.floor((e.clientX-g.getBoundingClientRect().left-L)/iw*nn);if(i<0||i>=nn)return untip();const[d,v,b]=D0[i];tip(e,`${md(d)} (UTC day)\nNet ${v>=0?'onto':'off'} exchanges  ${pn(v,1)}\n`+Object.entries(b).sort((a,b)=>Math.abs(b[1][0])-Math.abs(a[1][0])).map(([k,q])=>k.padEnd(10)+pn(q[0],1)).join('\n'))};g.onmouseleave=untip;
+const c=v=>`<td style="color:${v?col(-v):'inherit'}">${pn(v,1)}</td>`;
+$('extab').innerHTML=`<p class="small mute" style="margin:10px 0 4px">Bars up (red): more coins arrived than left. Bars down (blue): more left.</p><table><thead><tr><th>Exchange</th><th>Held</th><th>24h</th><th>7d</th><th>30d</th></tr></thead><tbody>${[...V].sort((a,b)=>b.held-a.held).map(v=>`<tr><td>${esc(v.name)}</td><td>${pn(v.held)}</td>${c(v.d1)}${c(v.d7)}${c(v.d30)}</tr>`).join('')}<tr class="sum"><td>All five</td><td>${pn(held)}</td>${c(t('d1'))}${c(d7)}${c(d30)}</tr></tbody></table>`;
+$('whsub').textContent=`Watched wallets checked ${new Date(W.updated*1e3).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}.`;
+$('wal').innerHTML=`<table><thead><tr><th>Watched wallet</th><th>Holds</th><th>Sent, all time</th><th>Last activity</th></tr></thead><tbody>${W.wallets.map(a=>`<tr><td style="white-space:normal"><a href="${addr(a.addr)}" target="_blank" rel="noopener">${esc(a.name)}</a></td><td>${pn(a.bal)}</td><td>${a.out?pn(a.out):'never'}</td><td>${new Date(a.last).toLocaleDateString([],{month:'short',day:'numeric'})}</td></tr>`).join('')}</tbody></table>`;
+const o2=v=>`<td style="color:${v?col(v):'inherit'}">${v?pn(v,1):'0'}</td>`;
+$('own').innerHTML=`<p class="small mute" style="margin:16px 0 4px">Largest owners outside exchanges and pools, daily</p><table><thead><tr><th>Owner</th><th>Holds</th><th>30d</th><th>90d</th></tr></thead><tbody>${K.owners.slice(0,14).map(o=>`<tr><td style="white-space:normal"><a href="${addr(o.addr)}" target="_blank" rel="noopener">${esc(o.name)}</a></td><td>${pn(o.held)}</td>${o2(o.d30)}${o2(o.d90)}</tr>`).join('')}</tbody></table>`}
+if(!LOCAL)document.querySelectorAll('#wins .fast').forEach(b=>b.remove());
+$('wins').onclick=e=>{const b=e.target.closest('button');if(!b)return;win=+b.dataset.m;[...$('wins').children].forEach(x=>x.setAttribute('aria-pressed',x==b));draw()};
+addEventListener('resize',draw);load();setInterval(load,3e5);
+</script><script src="../oi.js"></script></body></html>

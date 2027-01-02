@@ -25,7 +25,7 @@ svg{display:block;width:100%;overflow:visible;margin-top:12px}svg text{fill:var(
 a{color:inherit}footer{margin:18px 0 30px}footer p{margin:0 0 8px;max-width:95ch}.key span{margin-right:14px}html:not(.local) .onlylocal{display:none}html.local .onlyweb{display:none}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.wrap{padding:14px}.opt{display:none}}
 </style></head><body><div class="wrap">
-<header><h1>ZEC Flow</h1><span class="px" id="px"></span><span class="sp"></span><div class="seg" id="wins" role="group" aria-label="Time window"></div><a class="small" href="near" style="margin-left:12px">NEAR Flow →</a><a class="small" href="/pearl" id="plink" style="margin-left:12px" hidden>PEARL Flow →</a></header>
+<header><h1>ZEC Flow</h1><span class="px" id="px"></span><span class="sp"></span><div class="seg" id="wins" role="group" aria-label="Time window"></div><a class="small" href="near" style="margin-left:12px">NEAR Flow →</a><a class="small" href="pearl" style="margin-left:12px">PEARL Flow →</a></header>
 <main><p class="hero" id="hero">Connecting to the venues…</p><p class="mute" id="sub" style="margin:0"></p>
 <div class="grid"><section><h2>Who is buying and selling</h2><div class="small mute">Net = taker buys minus taker sells, USD</div><div id="venues"></div></section>
 <section><div class="row"><div><h2>Large trades</h2><div class="small mute">Fills within a quarter second are merged</div></div>
@@ -240,4 +240,4 @@ $('stab').innerHTML='<table><thead><tr><th>Day (CT)</th><th>Bought</th><th>Sold<
 const draw=()=>{if(S){price();hero();venues();flow();bridge(HU,HP);swaps();pstock();etf()}};if(LOCAL){etLoad();setInterval(etLoad,3e5);huLoad();setInterval(huLoad,3e5);psLoad();setInterval(psLoad,3e5);}swLoad();setInterval(swLoad,3e5);
 const t00=now();function load(){tidy();S=sum(win);draw();if(!S.venues.some(v=>v.hi)&&now()-t00>15e3){$('hero').textContent='No exchange can be reached';$('sub').textContent='If you are looking at a preview, download the file and open it in Chrome. Otherwise check your connection.'}}
 V.forEach(run);load();setInterval(load,2500);setInterval(feed,2500);addEventListener('resize',draw)}
-</script><script src="oi.js"></script><script>if(["127.0.0.1","localhost"].includes(location.hostname))document.getElementById("plink").hidden=false</script></body></html>
+</script><script src="oi.js"></script></body></html>
