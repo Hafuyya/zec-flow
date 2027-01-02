@@ -135,6 +135,7 @@ const d=await okx('https://www.okx.com/api/v5/market/trades?instId='+I+'&limit=5
 if(rows.length){add(v,rows,0);v.last=rows.reduce((a,r)=>lt(a,r.id)?r.id:a,rows[0].id)}}):back('okxp','OKX','perp',5000,okxPage('ZEC-USDT-SWAP')),
 LOCAL&&venue('binp','Binance','perp',30000,czStep('binance')),
 LOCAL&&venue('bybp','Bybit','perp',30000,czStep('bybit')),
+LOCAL&&venue('ltp','Lighter','perp',30000,czStep('lighter')),
 // Gate perps: locally, counts come from Coinalyze (instant 24 h); recent trades still feed the large-trade list.
 LOCAL?venue('gatep','Gate','perp',5000,async function(){const v=this,base='https://api.gateio.ws/api/v4/futures/usdt/';
 if(!v.cz||now()-v.cz>3e4){await czStep('gate').call(this);v.cz=now()}
